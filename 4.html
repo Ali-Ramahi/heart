@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>قلب من كلمة أحبك بكل اللغات</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #140814 0%, #07040a 65%, #030205 100%);
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+
+    const phrases = [
+      "أحبك", "I love you", "Je t'aime", "Te amo", "Ich liebe dich",
+      "Ti amo", "Eu te amo", "愛してる", "사랑해", "我爱你",
+      "Я тебя люблю", "Seni seviyorum", "Σ' αγαπώ", "Ik hou van jou",
+      "Jag älskar dig", "Kocham Cię", "Mahal kita", "ฉันรักคุณ",
+      "Anh yêu em", "मैं तुमसे प्यार करता हूँ", "دوستت دارم", "Szeretlek",
+      "Miluji tě", "Te iubesc", "Minä rakastan sinua", "Jeg elsker deg",
+      "Jeg elsker dig", "Aku cinta kamu", "Saya sayang awak", "Nakupenda",
+      "Ndinokuda", "T'estimo", "Maite zaitut", "Volim te", "Ljubim te",
+      "Обичам те", "Я тебе кохаю", "אני אוהב אותך", "Ես քեզ սիրում եմ",
+      "მე შენ მიყვარხარ", "মনে করি", "আমি তোমায় ভালোবাসি", "நான் உன்னை காதலிக்கிறேன்",
+      "నేను నిన్ను ప్రేమిస్తున్నాను", "నాకు నువ్వంటే ఇష్టం", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ",
+      "Aloha au iā ʻoe", "T'aim", "Aroha nui", "Kei te aroha au ki a koe",
+      "Rwy'n dy garu di", "Tha gaol agam ort", "Is breá liom tú", "Ek het jou lief"
+    ];
+
+    let W = 0, H = 0, dpr = 1;
+    let items = [];
+    let visibleCount = 0;
+    let lastAddTime = 0;
+    const ADD_INTERVAL = 45; // سرعة إضافة الكلمات (بالملي ثانية) — أصغر = أسرع
+
+    function insideHeart(nx, ny) {
+      // معادلة القلب ثنائي الأبعاد: (x^2 + y^2 - 1)^3 - x^2 * y^3 <= 0
+      // نُعكس ny لأن محور Y في الشاشة يتجه للأسفل
+      const x = nx;
+      const y = -ny;
+      const a = x * x + y * y - 1;
+      return (a * a * a - x * x * y * y * y) <= 0;
+    }
+
+    function buildHeartWords() {
+      items = [];
+      const minDim = Math.min(W, H);
+      const scale = minDim * 0.34;
+      const cx = W / 2;
+      const cy = H / 2 - minDim * 0.02;
+
+      const fontSize = Math.max(9, Math.min(14, Math.floor(minDim / 56)));
+      const rowStep = fontSize * 1.45;
+      const colGap = fontSize * 0.9;
+
+      ctx.font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif`;
+
+      let phraseIndex = 0;
+      const yMin = -1.25;
+      const yMax = 1.25;
+
+      // نمر على الصفوف من الأسفل إلى الأعلى أو من الأعلى إلى الأسفل
+      for (let py = yMin; py <= yMax; py += rowStep / scale) {
+        let px = -1.35;
+        let rowItems = [];
+
+        while (px <= 1.35) {
+          const text = phrases[phraseIndex % phrases.length];
+          const textWidth = ctx.measureText(text).width;
+          const halfW = (textWidth / 2) / scale;
+
+          // نتحقق أن بداية ووسط ونهاية الكلمة داخل القلب ليبقى الهيكل واضحاً
+          if (
+            insideHeart(px, py) &&
+            insideHeart(px + halfW, py) &&
+            insideHeart(px + halfW * 1.9, py)
+          ) {
+            rowItems.push({
+              text,
+              baseX: (px + halfW) * scale,
+              baseY: py * scale,
+              ny: py,
+              size: fontSize,
+              alpha: 0,
+              scale: 0.4,
+              hue: 335 + Math.random() * 30
+            });
+            px += (textWidth + colGap) / scale;
+            phraseIndex++;
+          } else {
+            px += 0.035;
+          }
+        }
+        items.push(...rowItems);
+      }
+
+      // ترتيب الظهور من الخارج للداخل أو من الأعلى للأسفل
+      visibleCount = 0;
+      lastAddTime = performance.now();
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildHeartWords();
+    }
+
+    window.addEventListener("resize", resize);
+    canvas.addEventListener("click", () => {
+      // عند النقر يُعاد بناء القلب كلمة بكلمة من البداية
+      for (const it of items) {
+        it.alpha = 0;
+        it.scale = 0.4;
+      }
+      visibleCount = 0;
+      lastAddTime = performance.now();
+    });
+
+    resize();
+
+    let time = 0;
+    function draw(now) {
+      time += 0.025;
+
+      // إضافة كلمة جديدة كل فترة زمنية محددة
+      if (visibleCount < items.length && now - lastAddTime >= ADD_INTERVAL) {
+        visibleCount++;
+        lastAddTime = now;
+      }
+
+      ctx.fillStyle = "rgba(7, 4, 10, 0.35)";
+      ctx.fillRect(0, 0, W, H);
+
+      const completed = visibleCount >= items.length;
+      const beat = completed
+        ? 1 + 0.045 * Math.sin(time * 2.8) + 0.02 * Math.sin(time * 5.6)
+        : 1;
+
+      const cx = W / 2;
+      const cy = H / 2 - Math.min(W, H) * 0.02;
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < visibleCount; i++) {
+        const it = items[i];
+        it.alpha += (1 - it.alpha) * 0.14;
+        it.scale += (1 - it.scale) * 0.14;
+
+        const x = cx + it.baseX * beat;
+        const y = cy + it.baseY * beat;
+
+        // تدرج لوني ناعم من الوردي الفاتح/الأبيض في الأعلى إلى الأحمر القرمزي في الأسفل
+        const t = Math.max(0, Math.min(1, (it.ny + 1.1) / 2.2));
+        const light = 82 - t * 24;
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(it.scale, it.scale);
+        ctx.font = `600 ${it.size}px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif`;
+        ctx.fillStyle = `hsla(${it.hue}, 90%, ${light}%, ${it.alpha.toFixed(3)})`;
+        ctx.fillText(it.text, 0, 0);
+        ctx.restore();
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
